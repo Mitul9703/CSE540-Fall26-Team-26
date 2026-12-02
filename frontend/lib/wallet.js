@@ -16,7 +16,7 @@ import { ethers } from "https://cdn.jsdelivr.net/npm/ethers@6.13.2/+esm";
 // Paste the deployed contract address here after you deploy to Sepolia.
 // (The deploy script also writes it to deployed-address.json, so you can read it
 // from there instead if you prefer.)
-export const CONTRACT_ADDRESS = "PASTE_DEPLOYED_ADDRESS_HERE";
+export const CONTRACT_ADDRESS = "0xe1cd4eAC091FA830Dc6F3afDBc0C33468BBe9583";
 
 // Load the contract ABI once and remember it, so we do not fetch it every time.
 let _abiCache = null;
