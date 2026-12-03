@@ -15,8 +15,8 @@
 // We recompute the CID locally instead of trusting the gateway, so a dishonest
 // or broken gateway cannot fake a match.
 //
-// CIDs are computed as CIDv1 with raw leaves, the same settings we ask Pinata to
-// use (cidVersion: 1), so a local CID and the CID Pinata returns are identical.
+// Offline CIDs use CIDv1 with raw leaves. The shared V3 uploader checks that
+// Pinata returns exactly this CID before the demo registers it on-chain.
 //
 // Usage (CLI):
 //   node scripts/ipfs.js cid <file>                 compute the CID offline
@@ -31,19 +31,11 @@
 
 const fs = require("fs");
 const path = require("path");
-const Hash = require("ipfs-only-hash");
+const { computeCid, CID_OPTIONS } = require("./lib/cid");
+const { uploadFile } = require("./lib/pinata");
 require("dotenv").config();
 
-const PINATA_PIN_URL = "https://api.pinata.cloud/pinning/pinFileToIPFS";
 const DEFAULT_GATEWAY = "https://gateway.pinata.cloud";
-
-// Same settings Pinata uses when we pass cidVersion: 1.
-const CID_OPTIONS = { cidVersion: 1, rawLeaves: true };
-
-/** Compute the IPFS CID of some bytes, fully offline. */
-async function computeCid(bytes) {
-  return Hash.of(Buffer.from(bytes), CID_OPTIONS);
-}
 
 /** Compute the CID of a file on disk. */
 async function computeFileCid(filePath) {
@@ -69,37 +61,11 @@ function gatewayBase() {
  * @returns {Promise<{cid: string, size: number, name: string}>}
  */
 async function uploadCertificate(filePath, { jwt, name, fetchFn = fetch } = {}) {
-  const token = (jwt || process.env.PINATA_JWT || "").trim();
-  if (!token) {
-    throw new Error("PINATA_JWT is not set in .env. Create an API key at https://app.pinata.cloud.");
-  }
   const bytes = fs.readFileSync(filePath);
-  const localCid = await computeCid(bytes);
   const fileName = name || path.basename(filePath);
-
-  const form = new FormData();
-  form.append("file", new Blob([bytes]), fileName);
-  form.append("pinataMetadata", JSON.stringify({ name: fileName }));
-  form.append("pinataOptions", JSON.stringify({ cidVersion: 1 }));
-
-  const res = await fetchFn(PINATA_PIN_URL, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${token}` },
-    body: form,
-  });
-  if (!res.ok) {
-    const text = await res.text().catch(() => "");
-    throw new Error(`Pinata upload failed (HTTP ${res.status}): ${text}`);
-  }
-  const body = await res.json();
-  const cid = body.IpfsHash;
-  if (cid !== localCid) {
-    throw new Error(
-      `CID mismatch: Pinata returned ${cid} but the file hashes to ${localCid}. ` +
-        "Do not register this batch until this is resolved."
-    );
-  }
-  return { cid, size: bytes.length, name: fileName };
+  return uploadFile(
+    { bytes, filename: fileName }, { jwt: jwt || process.env.PINATA_JWT, fetchImpl: fetchFn }
+  );
 }
 
 /** Download a file from IPFS by CID. Returns a Buffer. */
