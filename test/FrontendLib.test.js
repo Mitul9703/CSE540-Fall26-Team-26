@@ -67,17 +67,17 @@ describe("Frontend modules", function () {
       expect(web.certificateUrl("bafkreiabc", "my.mypinata.cloud/")).to.equal("https://my.mypinata.cloud/ipfs/bafkreiabc");
     });
 
-    it("verifies a downloaded certificate and catches forged bytes", async function () {
+    it("uses the verified local API and reports retrieval failures", async function () {
       const bytes = fs.readFileSync(SAMPLE);
       const cid = await nodeIpfs.computeCid(bytes);
 
       const good = await web.verifyCertificate(cid, { fetchFn: async () => fakeResponse({ bytes }) });
       expect(good).to.include({ valid: true, onChainCid: cid, computedCid: cid });
+      expect(good.url).to.equal(`http://127.0.0.1:3001/api/certificates/${cid}`);
 
-      const forged = await web.verifyCertificate(cid, {
-        fetchFn: async () => fakeResponse({ bytes: Buffer.from("Result: PASS (forged)") }),
-      });
-      expect(forged.valid).to.equal(false);
+      await rejectsWith(web.verifyCertificate(cid, {
+        fetchFn: async () => fakeResponse({ ok: false, status: 502 }),
+      }), /HTTP 502/);
     });
 
     it("reports a failed download", async function () {
@@ -95,27 +95,26 @@ describe("Frontend modules", function () {
       expect((await web.verifyCertificateFile(new Blob([edited]), cid)).valid).to.equal(false);
     });
 
-    it("uploads to Pinata with cidVersion 1 and checks the returned CID", async function () {
+    it("uploads through the local API without exposing a JWT", async function () {
       const bytes = fs.readFileSync(SAMPLE);
       const cid = await nodeIpfs.computeCid(bytes);
       const file = new File([bytes], "cert.txt");
       let sent;
       const r = await web.uploadCertificate(file, {
-        jwt: "test-jwt",
         fetchFn: async (url, init) => {
+          expect(url).to.equal("http://127.0.0.1:3001/api/certificates");
           sent = init;
-          return fakeResponse({ json: { IpfsHash: cid } });
+          return fakeResponse({ json: { cid } });
         },
       });
       expect(r).to.include({ cid, name: "cert.txt" });
-      expect(sent.headers.Authorization).to.equal("Bearer test-jwt");
-      expect(JSON.parse(sent.body.get("pinataOptions"))).to.deep.equal({ cidVersion: 1 });
+      expect(sent.headers).to.equal(undefined);
+      expect(sent.body.get("file").name).to.equal("cert.txt");
 
       await rejectsWith(
-        web.uploadCertificate(file, { jwt: "x", fetchFn: async () => fakeResponse({ json: { IpfsHash: "bafkreiwrong" } }) }),
-        /CID mismatch/
+        web.uploadCertificate(file, { fetchFn: async () => fakeResponse({ ok: false, status: 502, json: { error: "Pinata failed" } }) }),
+        /Pinata failed/
       );
-      await rejectsWith(web.uploadCertificate(file, {}), /JWT/);
     });
 
     it("verifyBatchCertificate reads the CID from the contract", async function () {
@@ -133,7 +132,7 @@ describe("Frontend modules", function () {
           return fakeResponse({ bytes });
         },
       });
-      expect(url).to.equal(`https://gateway.pinata.cloud/ipfs/${cid}`);
+      expect(url).to.equal(`http://127.0.0.1:3001/api/certificates/${cid}`);
       expect(r.valid).to.equal(true);
     });
   });

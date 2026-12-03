@@ -5,12 +5,11 @@
 // the file still matches the fingerprint (CID) stored on-chain.
 //
 // How the check works: an IPFS CID is computed from the file's bytes, so we
-// download the file, compute its CID again here in the browser, and compare it
-// with batch.certificateHash. We never trust the gateway's word for it, so a
-// broken or dishonest gateway cannot make an edited certificate look valid.
+// ask the local certificate API to fetch and verify the IPFS blocks against
+// batch.certificateHash. The API returns bytes only after Helia verifies them.
 //
-// CIDs are CIDv1 with raw leaves, the same settings scripts/ipfs.js and our
-// Pinata uploads use (cidVersion: 1), so all three always agree.
+// The offline computeCid and verifyCertificateFile helpers remain available
+// for locally selected files pinned with this project's CIDv1/raw-leaf profile.
 //   - Files up to 256 KiB (normal PDF/text certificates) are hashed with the
 //     browser's built-in SHA-256. No extra library, works offline.
 //   - Larger files are split into IPFS blocks with ipfs-unixfs-importer, loaded
@@ -20,11 +19,11 @@
 //   import { getContract } from "./lib/wallet.js";
 //   import { verifyBatchCertificate, certificateUrl } from "./lib/ipfs.js";
 //   const r = await verifyBatchCertificate(contract, batchId);
-//   r.valid  -> true / false,  r.url -> link to open the certificate
+//   r.valid -> true after verified retrieval; r.url -> verified local API link
 // ---------------------------------------------------------------------------
 
 export const DEFAULT_GATEWAY = "https://gateway.pinata.cloud";
-const PINATA_PIN_URL = "https://api.pinata.cloud/pinning/pinFileToIPFS";
+export const CERTIFICATE_API = "http://127.0.0.1:3001";
 
 // One IPFS block. Files up to this size become a single "raw" block.
 const BLOCK_SIZE = 262144;
@@ -111,7 +110,7 @@ export async function computeCid(input) {
 // Download and verify
 // ---------------------------------------------------------------------------
 
-/** Link that opens a certificate through the gateway. */
+/** Direct gateway link. It does not itself perform verified retrieval. */
 export function certificateUrl(cid, gateway = DEFAULT_GATEWAY) {
   let base = gateway.trim().replace(/\/+$/, "");
   if (!/^https?:\/\//.test(base)) base = `https://${base}`;
@@ -119,27 +118,29 @@ export function certificateUrl(cid, gateway = DEFAULT_GATEWAY) {
 }
 
 /** Download a certificate from IPFS. Returns its bytes. */
-export async function downloadCertificate(cid, { gateway = DEFAULT_GATEWAY, fetchFn = fetch } = {}) {
-  const res = await fetchFn(certificateUrl(cid, gateway));
+export async function downloadCertificate(cid, { apiBaseUrl = CERTIFICATE_API, fetchFn = fetch } = {}) {
+  const res = await fetchFn(`${apiBaseUrl}/api/certificates/${encodeURIComponent(cid)}`);
   if (!res.ok) throw new Error(`Could not download the certificate (HTTP ${res.status}).`);
   return new Uint8Array(await res.arrayBuffer());
 }
 
 /**
- * Download the certificate stored under `cid` and check it.
+ * Download the certificate stored under `cid` through the verified local API.
+ * A failed or unavailable retrieval throws; it never returns valid: false.
+ * `computedCid` is retained for callers of the old interface. It is the CID
+ * verified by the server, not a CID independently recomputed in the browser.
  * @returns {Promise<{valid: boolean, onChainCid: string, computedCid: string,
  *                    url: string, bytes: Uint8Array}>}
  *   bytes can be shown to the user, for example with
  *   URL.createObjectURL(new Blob([bytes], { type: "application/pdf" })).
  */
-export async function verifyCertificate(cid, { gateway = DEFAULT_GATEWAY, fetchFn = fetch } = {}) {
-  const bytes = await downloadCertificate(cid, { gateway, fetchFn });
-  const computedCid = await computeCid(bytes);
+export async function verifyCertificate(cid, { apiBaseUrl = CERTIFICATE_API, fetchFn = fetch } = {}) {
+  const bytes = await downloadCertificate(cid, { apiBaseUrl, fetchFn });
   return {
-    valid: computedCid === cid,
+    valid: true,
     onChainCid: cid,
-    computedCid,
-    url: certificateUrl(cid, gateway),
+    computedCid: cid,
+    url: `${apiBaseUrl}/api/certificates/${encodeURIComponent(cid)}`,
     bytes,
   };
 }
@@ -174,35 +175,26 @@ export async function verifyBatchCertificate(contract, batchId, opts = {}) {
  * Upload a certificate file to IPFS through Pinata and return its CID, ready to
  * pass to registerBatch as certificateHash.
  *
- * Security note: never hard-code a Pinata key in the frontend code, because
- * anyone can read it from the page source. Ask the manufacturer to paste their
- * own key, or upload with `npm run ipfs -- upload <file>` and paste the CID.
+ * The locally hosted certificate API holds the Pinata key. The browser never
+ * receives it. Do not expose the API beyond the local demo machine.
  *
  * @param {File} file
  * @param {object} opts
- * @param {string} opts.jwt  Pinata JWT supplied by the user at run time
+ * @param {string} [opts.apiBaseUrl]  local certificate API origin
  * @returns {Promise<{cid: string, size: number, name: string}>}
  */
-export async function uploadCertificate(file, { jwt, fetchFn = fetch } = {}) {
-  if (!jwt) throw new Error("A Pinata JWT is required to upload.");
+export async function uploadCertificate(file, { apiBaseUrl = CERTIFICATE_API, fetchFn = fetch } = {}) {
   const bytes = await toBytes(file);
-  const localCid = await computeCid(bytes);
   const name = file.name || "certificate";
 
   const form = new FormData();
   form.append("file", new Blob([bytes]), name);
-  form.append("pinataMetadata", JSON.stringify({ name }));
-  form.append("pinataOptions", JSON.stringify({ cidVersion: 1 }));
 
-  const res = await fetchFn(PINATA_PIN_URL, {
+  const res = await fetchFn(`${apiBaseUrl}/api/certificates`, {
     method: "POST",
-    headers: { Authorization: `Bearer ${jwt.trim()}` },
     body: form,
   });
-  if (!res.ok) throw new Error(`Pinata upload failed (HTTP ${res.status}).`);
-  const { IpfsHash } = await res.json();
-  if (IpfsHash !== localCid) {
-    throw new Error(`CID mismatch: Pinata returned ${IpfsHash}, the file hashes to ${localCid}.`);
-  }
-  return { cid: IpfsHash, size: bytes.length, name };
+  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || `Certificate upload failed (HTTP ${res.status}).`);
+  const { cid } = await res.json();
+  return { cid, size: bytes.length, name };
 }
