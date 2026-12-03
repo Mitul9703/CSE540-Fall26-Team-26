@@ -72,30 +72,31 @@ describe("IPFS certificates", function () {
   });
 
   describe("upload to Pinata", function () {
-    it("sends the file with cidVersion 1 and returns the CID", async function () {
+    it("sends the file to Pinata V3 and returns the CID", async function () {
       const expected = await ipfs.computeFileCid(SAMPLE);
       let request;
       const fetchFn = async (url, init) => {
         request = { url, init };
-        return fakeResponse({ json: { IpfsHash: expected } });
+        return fakeResponse({ json: { data: { cid: expected } } });
       };
       const r = await ipfs.uploadCertificate(SAMPLE, { jwt: "test-jwt", fetchFn });
 
       expect(r.cid).to.equal(expected);
-      expect(request.url).to.equal("https://api.pinata.cloud/pinning/pinFileToIPFS");
+      expect(request.url).to.equal("https://uploads.pinata.cloud/v3/files");
       expect(request.init.headers.Authorization).to.equal("Bearer test-jwt");
-      expect(JSON.parse(request.init.body.get("pinataOptions"))).to.deep.equal({ cidVersion: 1 });
+      expect(request.init.body.get("network")).to.equal("public");
+      expect(request.init.body.get("file").name).to.equal(path.basename(SAMPLE));
     });
 
     it("fails loudly if Pinata returns a different CID than the file's", async function () {
-      const fetchFn = async () => fakeResponse({ json: { IpfsHash: "bafkreiwrong" } });
+      const fetchFn = async () => fakeResponse({ json: { data: { cid: "bafkreiwrong" } } });
       let error;
       try {
         await ipfs.uploadCertificate(SAMPLE, { jwt: "test-jwt", fetchFn });
       } catch (err) {
         error = err;
       }
-      expect(error?.message).to.match(/CID mismatch/);
+      expect(error?.message).to.match(/CID differs/);
     });
 
     it("reports Pinata HTTP errors", async function () {

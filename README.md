@@ -133,7 +133,7 @@ npm run demo:local
 
 ### IPFS certificate storage (`scripts/ipfs.js`)
 
-The lab certificate file stays off-chain on IPFS. Only its content identifier (CID) goes on-chain as `certificateHash`. A CID is a SHA-256 based fingerprint of the file's bytes, so changing even one byte gives a different CID. We use CIDv1 (raw leaves) both when computing locally and when uploading (`cidVersion: 1`), so the two always match.
+The lab certificate file stays off-chain on IPFS. Only its content identifier (CID) goes on-chain as `certificateHash`. A CID is a SHA-256 based fingerprint of the file's bytes, so changing even one byte gives a different CID. We compute CIDv1 with raw leaves locally, and the Pinata V3 upload checks that Pinata returns the same CID.
 
 ```
 npm run ipfs -- cid samples/lab-certificate-sample.txt        # compute the CID offline
@@ -180,7 +180,8 @@ import { getColdChainAlerts } from "./lib/coldchain.js";
 
 // Patient / public view
 const cert = await verifyBatchCertificate(contract, batchId);
-// cert.valid (true/false), cert.url (open the file), cert.computedCid, cert.onChainCid
+// cert.valid (true after verified retrieval), cert.url (verified local API), cert.onChainCid
+// cert.computedCid is the verified CID for compatibility, not a browser recalculation
 const alerts = await getColdChainAlerts(contract, batchId);
 // [{ temperature: 15, timestamp: Date, blockNumber, txHash }, ...]
 
@@ -188,12 +189,12 @@ const alerts = await getColdChainAlerts(contract, batchId);
 const r = await verifyCertificateFile(fileInput.files[0], batch.certificateHash);
 
 // Manufacturer view: upload, then register with the returned CID
-const { cid } = await uploadCertificate(file, { jwt: keyTheUserPasted });
+const { cid } = await uploadCertificate(file);
 await contract.registerBatch(id, drugName, cid);
 ```
 
-- The certificate check downloads the file and recomputes its CID in the browser, so the result does not depend on trusting the gateway. Certificates up to 256 KiB use the browser's built-in SHA-256; larger files load `ipfs-unixfs-importer` from the jsDelivr CDN.
-- Never hard-code a Pinata key in frontend code (anyone can read it from the page). Let the manufacturer paste their key, or upload with `npm run ipfs -- upload <file>` and paste the CID.
+- The certificate check uses the local API to retrieve and verify the file. `verifyCertificateFile` still checks a local copy offline: small files use browser SHA-256 and larger files load `ipfs-unixfs-importer` from the jsDelivr CDN.
+- Set `PINATA_JWT` and `CERTIFICATE_ALLOWED_ORIGIN` in the ignored `.env`, then run `npm run certificates:serve` for browser upload and retrieval. The Node CLI and local demo also use the JWT; the browser does not receive it. See [the certificate integration guide](docs/certificate-integration.md) for API endpoints, examples, and tests.
 - Normal in-range readings are not logged on-chain (to keep each reading cheap), so `getColdChainAlerts` returns the complete list of breaches, not a full temperature chart.
 - Event searches start at the contract's deployment block. For the shared Sepolia contract it is built in (block 12253747); for other deployments pass `{ fromBlock }`, otherwise the module looks it up itself, which needs an archive RPC node.
 - `frontend/lib/package.json` only marks these files as ES modules so the Node tests can load them. It does not affect the browser.

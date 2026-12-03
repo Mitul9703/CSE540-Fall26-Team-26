@@ -9,16 +9,22 @@
     "deploy:sepolia": "hardhat run scripts/deploy.js --network sepolia",
     "oracle": "node scripts/oracle.js",
     "ipfs": "node scripts/ipfs.js",
-    "demo:local": "hardhat run scripts/demoFlow.js --network localhost"
+    "demo:local": "hardhat run scripts/demoFlow.js --network localhost",
+    "certificates:serve": "node server/certificate-api.js",
+    "test:certificates": "node --test certificate-tests/certificates.test.js",
+    "test:certificates:live": "node --test certificate-tests/pinata.integration.test.js"
   },
   "devDependencies": {
     "@nomicfoundation/hardhat-toolbox": "^5.0.0",
     "hardhat": "^2.22.0"
   },
   "dependencies": {
+    "@helia/verified-fetch": "^8.1.2",
     "@openzeppelin/contracts": "^5.0.2",
+    "busboy": "^1.6.0",
     "dotenv": "^16.4.5",
     "ethers": "^6.13.2",
-    "ipfs-only-hash": "^4.0.0"
+    "ipfs-only-hash": "^4.0.0",
+    "multiformats": "^14.0.8"
   }
 }
