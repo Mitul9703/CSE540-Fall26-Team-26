@@ -1,0 +1,16 @@
+SAMPLE LAB CERTIFICATE (demo data only, not a real document)
+CSE 540 Team 26 - Pharma Provenance demo
+
+Batch ID:        1001
+Product:         Insulin Glargine 100U/mL
+Manufacturer:    Demo Pharma Manufacturing (fictional)
+Test date:       2026-11-28
+Storage:         2-8 C, do not freeze
+
+Tests performed
+  Potency (HPLC):          98.7%   spec 95.0-105.0%   PASS
+  Sterility:               No growth                  PASS
+  Endotoxin:               < 0.5 EU/mL                PASS
+  Appearance:              Clear, colorless           PASS
+
+Result: PASS
