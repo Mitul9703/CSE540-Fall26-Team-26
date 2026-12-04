@@ -1,15 +1,20 @@
 import { useState } from "react";
-import { verifyCertificate, verifyCertificateFile } from "../../lib/ipfs.js";
+import { verifyCertificate, verifyCertificateFile, certificateUrl } from "../../lib/ipfs.js";
 
-// Shows the batch's certificate (stored off-chain on IPFS) and lets anyone check
-// it against the CID stored on-chain. Two checks:
-//   1. "Check authenticity" fetches the file from IPFS through the local
-//      certificate API, which only returns bytes after Helia verifies them.
-//   2. "Check a local copy" recomputes the CID of a file you pick and compares.
+// Shows the batch's certificate (stored off-chain on IPFS) and lets anyone:
+//   1. View it      - opens the PDF straight from an IPFS gateway (no server).
+//   2. Check authenticity - fetches it through the local certificate API, which
+//      only returns bytes after Helia verifies them against the CID, then lets
+//      you open that verified copy.
+//   3. Check a local copy - recomputes the CID of a file you pick and compares.
+const GATEWAY = import.meta.env.VITE_PINATA_GATEWAY || undefined;
+
 export default function CertificateCard({ batchId, cid }) {
   const [result, setResult] = useState(null); // {ok, text}
-  const [url, setUrl] = useState("");
+  const [verifiedUrl, setVerifiedUrl] = useState("");
   const [busy, setBusy] = useState(false);
+
+  const viewUrl = certificateUrl(cid, GATEWAY);
 
   async function checkAuthenticity() {
     setBusy(true);
@@ -17,7 +22,7 @@ export default function CertificateCard({ batchId, cid }) {
     try {
       const r = await verifyCertificate(cid);
       const blobUrl = URL.createObjectURL(new Blob([r.bytes], { type: "application/pdf" }));
-      setUrl(blobUrl);
+      setVerifiedUrl(blobUrl);
       setResult({ ok: true, text: "Authentic. The file fetched from IPFS matches the fingerprint stored on-chain." });
     } catch {
       setResult({
@@ -66,15 +71,21 @@ export default function CertificateCard({ batchId, cid }) {
       <div className="cid-box mb-3">{cid}</div>
 
       <div className="d-flex gap-2 flex-wrap mb-2">
+        <a className="btn btn-primary btn-sm" href={viewUrl} target="_blank" rel="noreferrer">View certificate</a>
         <button className="btn btn-outline-secondary btn-sm" onClick={checkAuthenticity} disabled={busy}>
           {busy ? "Checking…" : "Check authenticity"}
         </button>
-        {url && <a className="btn btn-outline-secondary btn-sm" href={url} target="_blank" rel="noreferrer">View certificate</a>}
         <label className="btn btn-outline-secondary btn-sm mb-0">
           Check a local copy
           <input type="file" accept="application/pdf" hidden onChange={checkLocalCopy} />
         </label>
       </div>
+
+      {verifiedUrl && (
+        <div className="mb-2">
+          <a href={verifiedUrl} target="_blank" rel="noreferrer" style={{ fontSize: 13 }}>Open the verified copy ›</a>
+        </div>
+      )}
 
       {result && (
         <div className={result.ok ? "verify-ok" : "verify-bad"}>

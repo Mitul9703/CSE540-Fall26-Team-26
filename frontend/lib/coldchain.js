@@ -70,6 +70,23 @@ async function startBlock(provider, address, fromBlock) {
   return findDeploymentBlock(provider, address);
 }
 
+// Query one block range, but if the RPC rejects it (many free endpoints cap how
+// many blocks a single eth_getLogs may span), split the range in half and try
+// each side. This way the breach history loads on range-limited public RPCs
+// without needing a paid endpoint. If even a single block fails, the error is
+// surfaced (the endpoint truly does not support log queries).
+async function queryRange(contract, filter, from, to) {
+  try {
+    return await contract.queryFilter(filter, from, to);
+  } catch (err) {
+    if (from >= to) throw err;
+    const mid = Math.floor((from + to) / 2);
+    const left = await queryRange(contract, filter, from, mid);
+    const right = await queryRange(contract, filter, mid + 1, to);
+    return [...left, ...right];
+  }
+}
+
 /**
  * List every cold-chain breach recorded for a batch, oldest first.
  * @param {Contract} contract a PharmaProvenance contract (read-only is fine)
@@ -89,7 +106,7 @@ export async function getColdChainAlerts(contract, batchId, { fromBlock } = {}) 
   const events = [];
   for (let from = start; from <= latest; from += LOG_WINDOW) {
     const to = Math.min(from + LOG_WINDOW - 1, latest);
-    events.push(...(await contract.queryFilter(filter, from, to)));
+    events.push(...(await queryRange(contract, filter, from, to)));
   }
 
   // Look up each block's time once.
