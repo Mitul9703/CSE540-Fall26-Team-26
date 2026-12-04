@@ -11,7 +11,11 @@
 // (like with React and npm), change the ethers import line to:  import { ethers } from "ethers";
 // ---------------------------------------------------------------------------
 
-import { ethers } from "https://cdn.jsdelivr.net/npm/ethers@6.13.2/+esm";
+// This project's React frontend bundles ethers from npm, so we import it by
+// name. (If you ever use these helpers in a plain HTML page with no bundler,
+// switch this line back to the CDN build:
+//   import { ethers } from "https://cdn.jsdelivr.net/npm/ethers@6.13.2/+esm";)
+import { ethers } from "ethers";
 
 // Paste the deployed contract address here after you deploy to Sepolia.
 // (The deploy script also writes it to deployed-address.json, so you can read it

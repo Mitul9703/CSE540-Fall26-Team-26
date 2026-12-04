@@ -1,0 +1,140 @@
+/* Theme for the PharmaProvenance dApp.
+   We lean on Bootstrap for layout, tables, forms and buttons, and add a small
+   set of custom classes for the pieces Bootstrap does not have (status stepper,
+   custody timeline, role badges, cold-chain boxes, the CID box). The palette
+   matches the agreed mockup: a clean teal primary on a cool off-white field. */
+
+:root {
+  --pp-bg: #f5f7f9;
+  --pp-surface: #ffffff;
+  --pp-surface-2: #eef2f6;
+  --pp-border: #e2e8f0;
+  --pp-border-strong: #cbd5e1;
+  --pp-text: #15202b;
+  --pp-muted: #647387;
+  --pp-faint: #8a97a8;
+  --pp-primary: #0e7490;
+  --pp-primary-hover: #0b5c73;
+  --pp-primary-soft: #d8eef4;
+  --pp-success: #15803d;
+  --pp-success-soft: #dcfce7;
+  --pp-danger: #dc2626;
+  --pp-danger-soft: #fee2e2;
+  --pp-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* push our palette into Bootstrap */
+  --bs-primary: #0e7490;
+  --bs-primary-rgb: 14, 116, 144;
+  --bs-body-bg: #f5f7f9;
+  --bs-body-color: #15202b;
+  --bs-body-font-family: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --bs-border-color: #e2e8f0;
+
+  --role-manufacturer: #2563eb; --role-manufacturer-soft: #dbeafe;
+  --role-distributor: #4f46e5; --role-distributor-soft: #e0e7ff;
+  --role-pharmacy: #0e7490; --role-pharmacy-soft: #cffafe;
+  --role-regulator: #b45309; --role-regulator-soft: #fef3c7;
+  --role-admin: #475569; --role-admin-soft: #e2e8f0;
+}
+
+body {
+  background: var(--pp-bg);
+  color: var(--pp-text);
+  font-family: var(--bs-body-font-family);
+  -webkit-font-smoothing: antialiased;
+}
+
+.btn-primary {
+  --bs-btn-bg: var(--pp-primary);
+  --bs-btn-border-color: var(--pp-primary);
+  --bs-btn-hover-bg: var(--pp-primary-hover);
+  --bs-btn-hover-border-color: var(--pp-primary-hover);
+  --bs-btn-active-bg: var(--pp-primary-hover);
+  --bs-btn-active-border-color: var(--pp-primary-hover);
+}
+.btn-outline-secondary {
+  --bs-btn-color: var(--pp-text);
+  --bs-btn-border-color: var(--pp-border-strong);
+  --bs-btn-hover-bg: var(--pp-surface-2);
+  --bs-btn-hover-border-color: var(--pp-border-strong);
+  --bs-btn-hover-color: var(--pp-text);
+}
+a { color: var(--pp-primary); }
+.mono { font-family: var(--pp-mono); font-size: 0.86em; }
+
+/* top bar */
+.topbar { background: var(--pp-surface); border-bottom: 1px solid var(--pp-border); position: sticky; top: 0; z-index: 20; }
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16px; letter-spacing: -0.01em; color: var(--pp-text); text-decoration: none; }
+.nav-pill { border: 0; background: transparent; color: var(--pp-muted); font-weight: 500; font-size: 14px; padding: 8px 14px; border-radius: 999px; text-decoration: none; }
+.nav-pill:hover { color: var(--pp-text); background: var(--pp-surface-2); }
+.nav-pill.active { color: var(--pp-primary); background: var(--pp-primary-soft); }
+.wallet-chip { display: flex; align-items: center; gap: 9px; background: var(--pp-surface-2); border: 1px solid var(--pp-border); border-radius: 999px; padding: 5px 6px 5px 12px; }
+.wallet-chip .addr { font-family: var(--pp-mono); font-size: 12.5px; color: var(--pp-muted); }
+.live-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--pp-success); box-shadow: 0 0 0 3px var(--pp-success-soft); }
+
+/* cards + tables */
+.pp-card { background: var(--pp-surface); border: 1px solid var(--pp-border); border-radius: 12px; box-shadow: 0 1px 2px rgba(16,32,46,.04), 0 2px 6px rgba(16,32,46,.06); }
+.pp-table { width: 100%; border-collapse: collapse; }
+.pp-table thead th { text-align: left; font-size: 11.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--pp-faint); padding: 12px 16px; border-bottom: 1px solid var(--pp-border); background: var(--pp-surface-2); }
+.pp-table tbody td { padding: 13px 16px; border-bottom: 1px solid var(--pp-border); font-size: 14px; vertical-align: middle; }
+.pp-table tbody tr:last-child td { border-bottom: 0; }
+.pp-table tbody tr.clickable { cursor: pointer; }
+.pp-table tbody tr.clickable:hover { background: var(--pp-surface-2); }
+
+/* badges / pills / chips */
+.badge-pill { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; white-space: nowrap; }
+.rb-Manufacturer { color: var(--role-manufacturer); background: var(--role-manufacturer-soft); }
+.rb-Distributor { color: var(--role-distributor); background: var(--role-distributor-soft); }
+.rb-Pharmacy { color: var(--role-pharmacy); background: var(--role-pharmacy-soft); }
+.rb-Regulator { color: var(--role-regulator); background: var(--role-regulator-soft); }
+.rb-Admin { color: var(--role-admin); background: var(--role-admin-soft); }
+.rb-None { color: var(--pp-muted); background: var(--pp-surface-2); }
+.status-pill { font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px; }
+.st-Created { background: #f1f5f9; color: #475569; }
+.st-Shipped { background: #dbeafe; color: #1d4ed8; }
+.st-Received { background: #e0e7ff; color: #4338ca; }
+.st-Dispensed { background: #dcfce7; color: #15803d; }
+.chk { color: var(--pp-success); font-weight: 600; display: inline-flex; align-items: center; gap: 5px; font-size: 13px; }
+.chk.no { color: var(--pp-faint); font-weight: 500; }
+.alert-chip { color: var(--pp-danger); background: var(--pp-danger-soft); font-weight: 600; display: inline-flex; align-items: center; gap: 5px; font-size: 12px; padding: 3px 9px; border-radius: 999px; }
+.safe-chip { color: var(--pp-success); background: var(--pp-success-soft); font-weight: 600; display: inline-flex; align-items: center; gap: 5px; font-size: 12px; padding: 3px 9px; border-radius: 999px; }
+
+.role-banner { display: flex; align-items: center; gap: 10px; background: var(--pp-surface); border: 1px solid var(--pp-border); border-left: 3px solid var(--pp-primary); border-radius: 8px; padding: 11px 14px; font-size: 13.5px; color: var(--pp-muted); }
+.role-banner strong { color: var(--pp-text); font-weight: 600; }
+
+/* status stepper */
+.stepper { display: flex; align-items: center; }
+.stepper .step { display: flex; flex-direction: column; align-items: center; gap: 7px; flex: 0 0 auto; width: 84px; text-align: center; }
+.stepper .ring { width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--pp-border-strong); background: var(--pp-surface); display: flex; align-items: center; justify-content: center; font-size: 12px; color: var(--pp-faint); font-weight: 600; }
+.stepper .step.done .ring { background: var(--pp-primary); border-color: var(--pp-primary); color: #fff; }
+.stepper .step.current .ring { border-color: var(--pp-primary); color: var(--pp-primary); box-shadow: 0 0 0 4px var(--pp-primary-soft); }
+.stepper .step small { font-size: 11.5px; color: var(--pp-muted); }
+.stepper .step.done small, .stepper .step.current small { color: var(--pp-text); font-weight: 600; }
+.stepper .bar { height: 2px; flex: 1 1 auto; background: var(--pp-border-strong); margin-top: -20px; }
+.stepper .bar.done { background: var(--pp-primary); }
+
+/* custody timeline */
+.timeline { list-style: none; margin: 0; padding: 0; }
+.timeline li { position: relative; padding: 0 0 18px 24px; }
+.timeline li:before { content: ""; position: absolute; left: 4px; top: 4px; width: 9px; height: 9px; border-radius: 50%; background: var(--pp-primary); }
+.timeline li:after { content: ""; position: absolute; left: 8px; top: 13px; bottom: -4px; width: 1px; background: var(--pp-border-strong); }
+.timeline li:last-child { padding-bottom: 0; }
+.timeline li:last-child:after { display: none; }
+.timeline .who { font-weight: 600; font-size: 13.5px; }
+.timeline .r { font-size: 12px; color: var(--pp-muted); }
+.timeline .addr { font-family: var(--pp-mono); font-size: 11.5px; color: var(--pp-faint); }
+
+/* certificate + cold chain */
+.cid-box { background: var(--pp-surface-2); border: 1px solid var(--pp-border); border-radius: 8px; padding: 9px 11px; font-family: var(--pp-mono); font-size: 11.5px; color: var(--pp-muted); word-break: break-all; }
+.breach-box { background: var(--pp-danger-soft); border: 1px solid #fecaca; border-radius: 8px; padding: 14px; }
+.breach-box .big { font-size: 20px; font-weight: 700; color: var(--pp-danger); }
+.safe-box { background: var(--pp-success-soft); border: 1px solid #bbf7d0; border-radius: 8px; padding: 14px; }
+.safe-box .big { font-size: 16px; font-weight: 700; color: var(--pp-success); }
+.verify-ok { display: flex; align-items: flex-start; gap: 9px; background: var(--pp-success-soft); border: 1px solid #bbf7d0; border-radius: 8px; padding: 11px 13px; font-size: 13px; color: #166534; }
+.verify-bad { display: flex; align-items: flex-start; gap: 9px; background: var(--pp-danger-soft); border: 1px solid #fecaca; border-radius: 8px; padding: 11px 13px; font-size: 13px; color: #991b1b; }
+
+.panel-title { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--pp-faint); font-weight: 600; margin-bottom: 14px; }
+.section-muted { color: var(--pp-muted); }
+.back-link { display: inline-flex; align-items: center; gap: 6px; color: var(--pp-muted); font-size: 13.5px; background: none; border: 0; cursor: pointer; padding: 0; text-decoration: none; }
+.back-link:hover { color: var(--pp-text); }
+.footnote { color: var(--pp-faint); font-size: 12px; }

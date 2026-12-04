@@ -1,0 +1,23 @@
+{
+  "name": "pharma-provenance-frontend",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "React frontend for the PharmaProvenance dApp (CSE 540, Team 26).",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "bootstrap": "5.3.3",
+    "ethers": "6.13.2",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "react-router-dom": "6.26.2"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "4.3.2",
+    "vite": "5.4.8"
+  }
+}
