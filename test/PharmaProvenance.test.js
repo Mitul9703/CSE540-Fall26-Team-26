@@ -177,6 +177,35 @@ describe("PharmaProvenance", function () {
       expect(batch.coldChainBreached).to.equal(false);
     });
 
+    it("treats both temperature limits as safe, inclusive boundaries", async function () {
+      const { contract, manufacturer } = await loadFixture(deployFixture);
+      await contract.connect(manufacturer).registerBatch(1, "Insulin", "QmHash1");
+
+      const min = await contract.MIN_TEMP_C();
+      const max = await contract.MAX_TEMP_C();
+      await contract.connect(manufacturer).recordTemperature(1, min);
+      await contract.connect(manufacturer).recordTemperature(1, max);
+
+      expect((await contract.getBatch(1)).coldChainBreached).to.equal(false);
+      expect(await contract.queryFilter(contract.filters.ColdChainBreached(1))).to.have.length(0);
+    });
+
+    it("flags readings immediately outside either temperature limit", async function () {
+      const { contract, manufacturer } = await loadFixture(deployFixture);
+      await contract.connect(manufacturer).registerBatch(1, "Insulin", "QmHash1");
+
+      const min = await contract.MIN_TEMP_C();
+      const max = await contract.MAX_TEMP_C();
+      const tooCold = min - 1n;
+      const tooWarm = max + 1n;
+      await contract.connect(manufacturer).recordTemperature(1, tooCold);
+      await contract.connect(manufacturer).recordTemperature(1, tooWarm);
+
+      expect((await contract.getBatch(1)).coldChainBreached).to.equal(true);
+      const breaches = await contract.queryFilter(contract.filters.ColdChainBreached(1));
+      expect(breaches.map((event) => event.args.temperature)).to.deep.equal([tooCold, tooWarm]);
+    });
+
     it("flags and emits when a reading is too warm", async function () {
       const { contract, manufacturer } = await loadFixture(deployFixture);
       await contract.connect(manufacturer).registerBatch(1, "Insulin", "QmHash1");
