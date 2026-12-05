@@ -83,7 +83,7 @@ export default function BatchActions({ batch, onDone }) {
           <button className="btn btn-primary btn-sm" disabled={busy} onClick={certify}>Certify batch</button>
         )}
         {isRegulator && batch.certified && (
-          <button className="btn btn-outline-secondary btn-sm" disabled={busy} onClick={certify}>Re-certify (demo)</button>
+          <button className="btn btn-outline-secondary btn-sm" disabled={busy} onClick={certify}>Re-certify</button>
         )}
       </div>
 
