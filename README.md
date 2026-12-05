@@ -1,6 +1,6 @@
-# CSE540-Fall26-Team-26
+# Pharma Provenance
 
-# A Blockchain-Based Pharmaceutical Supply Chain Provenance System
+### A blockchain-based pharmaceutical supply-chain provenance system
 
 CSE 540: Engineering Blockchain Application, Team 26
 
@@ -19,6 +19,12 @@ Medicines usually pass through many organizations before they reach a patient su
 
 To solve this problem, our solution uses a smart contract on Ethereum to give every organization one shared record that no single party controls. It logs each handoff, lets a regulator certify a batch, flags any batch that goes outside the safe temperature range during shipping, and stores a hash of each lab certificate while the actual file stays off-chain.
 
+## What is included
+
+This repository contains the Solidity contract, Hardhat tests, deployment and role-assignment scripts, a simulated temperature oracle, IPFS certificate tools, a local certificate API, and reusable browser modules under `frontend/lib/`. The browser modules are building blocks; this repository does not currently include a standalone web page or frontend development server.
+
+The project can be run and demonstrated locally with Hardhat without deploying to Sepolia or using real funds. Sepolia deployment and Pinata uploads are optional integrations that require your own test-network RPC endpoint or Pinata JWT.
+
 ## Tech Stack and Dependencies
 
 - Solidity - the smart contract language
@@ -29,6 +35,8 @@ To solve this problem, our solution uses a smart contract on Ethereum to give ev
 - Node.js and npm - to run the tools above
 - MetaMask - the wallet used to sign in and send transactions
 - Ethereum Sepolia test network - a free practice network, no real money
+
+Use Node.js 20 or newer and npm. Dependencies are pinned by `package-lock.json`.
 
 ## Repository Structure
 
@@ -42,7 +50,10 @@ To solve this problem, our solution uses a smart contract on Ethereum to give ev
 │   ├── oracle.js                     # simulated temperature sensor (oracle)
 │   ├── ipfs.js                       # certificate upload to IPFS (Pinata) and tamper check
 │   ├── demoFlow.js                   # end-to-end demo of oracle + IPFS on a local chain
-│   └── lib/chain.js                  # shared helper: connects the scripts to the contract
+│   └── lib/
+│       ├── chain.js                  # shared RPC, contract, and signer setup
+│       ├── cid.js                    # CID computation and verification helpers
+│       └── pinata.js                 # Pinata V3 upload helper
 ├── samples/
 │   └── lab-certificate-sample.txt    # sample (fictional) lab certificate for the demo
 ├── test/
@@ -57,6 +68,15 @@ To solve this problem, our solution uses a smart contract on Ethereum to give ev
 │       ├── coldchain.js              # browser: list the cold-chain breaches for a batch
 │       ├── PharmaProvenanceABI.json  # the contract ABI for the frontend
 │       └── deployed-address.json     # written by the deploy script after deploying
+├── server/
+│   ├── certificate-api.js             # local API for PDF upload and verified retrieval
+│   └── certificates.js                # certificate validation and Pinata/IPFS operations
+├── certificate-tests/
+│   ├── certificates.test.js           # mocked certificate API tests
+│   └── pinata.integration.test.js     # optional live Pinata integration test
+├── docs/
+│   ├── certificate-integration.md     # local API setup, routes, and security notes
+│   └── sepolia-test-plan.md           # Sepolia test workflow and precautions
 ├── .env.example
 ├── .gitignore
 ├── hardhat.config.js                 # Hardhat settings (Solidity version, Sepolia network)
@@ -77,23 +97,47 @@ The main contract is `PharmaProvenance.sol`. It has:
 
 The contract checks the caller's role or ownership before every action, and it validates its inputs (no empty names, no duplicate or zero batch IDs, no zero address, and status can only move forward). Roles are handled with OpenZeppelin's AccessControl library. We use it only for the role bookkeeping. The rest of the supply chain logic is written by us.
 
-## Setup Instructions
+## Setup and quick start
 
-You will need Node.js and npm installed, plus the MetaMask browser extension.
+For the local demo, you only need Node.js 20+ and npm. MetaMask is only needed when interacting with a deployed contract from a browser integration. A Sepolia RPC URL, wallet private key, and Pinata JWT are not required for the offline local demo or test suite.
 
-1. Clone this repository.
+1. Clone the repository and enter its directory.
    ```
-   git clone https://github.com/Mitul9703/CSE540-Fall26-Team-26
+   git clone https://github.com/Mitul9703/CSE540-Fall26-Team-26.git
    cd CSE540-Fall26-Team-26
    ```
-2. Install the dependencies. This reads package.json and installs Hardhat, OpenZeppelin, and the other tools.
+2. Install the locked dependencies.
    ```
-   npm install
+   npm ci
    ```
-3. Set up your environment file. Copy `.env.example` to a new file called `.env` and fill in your Sepolia RPC URL and a test wallet private key. The `.env` file is ignored by git, so your secrets are never uploaded.
+3. Run the local end-to-end demo on Hardhat's temporary in-memory chain. It deploys a fresh contract, runs the batch workflow, exercises the oracle, and demonstrates certificate integrity checking. It does not send transactions to Sepolia. If `PINATA_JWT` is set, the demo uploads the sample certificate to Pinata; leave it unset to compute the CID offline.
    ```
-   cp .env.example .env
+   npx hardhat run scripts/demoFlow.js
    ```
+4. Run the contract, oracle, IPFS, and browser-module tests.
+   ```
+   npm test
+   ```
+
+The optional certificate API tests are run separately with `npm run test:certificates`. The live Pinata integration test (`npm run test:certificates:live`) uses the configured Pinata JWT and performs a real upload; it is not part of the offline test command.
+
+### Environment configuration
+
+Copy `.env.example` to `.env` only when configuring the Sepolia deployment, oracle, or Pinata integrations. The real `.env` is Git-ignored and must remain private. On PowerShell use `Copy-Item .env.example .env`; on macOS/Linux use `cp .env.example .env`.
+
+| Variable | Needed for | Notes |
+| --- | --- | --- |
+| `SEPOLIA_RPC_URL` | Sepolia deploy scripts | JSON-RPC endpoint for Sepolia. |
+| `PRIVATE_KEY` | Deploying a new contract | Test wallet key; its address becomes contract admin. Keep it secret. |
+| `MANUFACTURER_ADDRESS`, `DISTRIBUTOR_ADDRESS`, `PHARMACY_ADDRESS`, `REGULATOR_ADDRESS` | Optional role assignment at deployment or via `assignRoles.js` | Public wallet addresses, not private keys. |
+| `RPC_URL` | Oracle/IPFS CLI operations | Chain RPC for these scripts; defaults to `SEPOLIA_RPC_URL` or the local Hardhat endpoint as documented in `.env.example`. |
+| `CONTRACT_ADDRESS` | Oracle/IPFS CLI operations | Optional override; defaults to `frontend/lib/deployed-address.json`. |
+| `ORACLE_PRIVATE_KEY` | Sending oracle readings | Must belong to the batch's current owner. Use a test wallet only. |
+| `PINATA_JWT` | Pinata uploads | Needed only when uploading; never put it in browser code or commit it. |
+| `PINATA_GATEWAY` | Optional IPFS retrieval setting | Defaults to `https://gateway.pinata.cloud`. |
+| `CERTIFICATE_ALLOWED_ORIGIN`, `CERTIFICATE_PORT` | Local certificate API | Bind the browser integration to the expected origin and local API port. The API listens only on `127.0.0.1`. |
+
+Run `npm test` and the local demo before configuring external services. Never use a production wallet key or real funds for this course project.
 
 ## Compile and Test
 
@@ -105,16 +149,24 @@ You will need Node.js and npm installed, plus the MetaMask browser extension.
    ```
    npx hardhat test
    ```
+3. Run the certificate API's isolated unit tests.
+   ```
+   npm run test:certificates
+   ```
 
 ## How to Deploy
 
-1. Deploy to the Sepolia test network.
+1. Copy `.env.example` to `.env` and set `SEPOLIA_RPC_URL` and `PRIVATE_KEY` for a Sepolia test wallet. Add role wallet addresses if you want them assigned automatically. The deployer becomes the admin.
+2. Deploy to the Sepolia test network.
    ```
-   npx hardhat run scripts/deploy.js --network sepolia
+   npm run deploy:sepolia
    ```
-   The deployer wallet becomes the admin. If you set `MANUFACTURER_ADDRESS`, `DISTRIBUTOR_ADDRESS`, `PHARMACY_ADDRESS`, and `REGULATOR_ADDRESS` in your `.env` file, the script also assigns those roles during deployment. If you leave them out, the admin can assign roles later by calling the `add...` functions.
-2. The script prints the deployed contract address and saves it to `frontend/lib/deployed-address.json`.
-3. Paste that address into `frontend/lib/wallet.js` (the `CONTRACT_ADDRESS` value) so the frontend knows where the contract lives.
+   The script prints the deployed contract address and writes it, the network, and the admin address to `frontend/lib/deployed-address.json`. Browser modules import this deployment file; do not edit `wallet.js` to change the address.
+3. If you did not provide role addresses at deployment, set the appropriate public addresses in `.env` and run:
+   ```
+   npx hardhat run scripts/assignRoles.js --network sepolia
+   ```
+   Only the admin wallet can assign roles. Transactions on Sepolia require Sepolia test ETH. The checked-in deployment file points to the team's existing Sepolia contract; avoid running the deploy command unless you intend to create a new deployment and update that file.
 
 ## Temperature Oracle and IPFS Certificates
 
@@ -199,18 +251,10 @@ await contract.registerBatch(id, drugName, cid);
 - Event searches start at the contract's deployment block. For the shared Sepolia contract it is built in (block 12253747); for other deployments pass `{ fromBlock }`, otherwise the module looks it up itself, which needs an archive RPC node.
 - `frontend/lib/package.json` only marks these files as ES modules so the Node tests can load them. It does not affect the browser.
 
-## How the Frontend Signs In
+## Browser integration modules
 
-The file `frontend/lib/wallet.js` handles signing in. It connects the user's MetaMask wallet, reads which role that wallet has by calling `getRoleOf`, and returns a ready contract object. The frontend uses the returned role to decide which actions to show. For example, a Manufacturer sees the register button, while a Patient only sees the read-only view.
+The files in `frontend/lib/` are browser-side modules for a frontend application; they are not a complete website on their own. `wallet.js` connects MetaMask, reads the selected wallet's role through `getRoleOf`, and returns a contract object. `ipfs.js` uploads certificates through the local certificate API and verifies retrieved or user-selected copies. `coldchain.js` reads cold-chain breach events. A consuming web page can import these modules, but this repository currently contains no standalone HTML app or command that serves a complete frontend.
 
-## Status
+## Repository link
 
-Done:
-- Smart contract, tests, deploy and role scripts
-- Wallet sign-in module (`frontend/lib/wallet.js`)
-- Simulated temperature oracle (`scripts/oracle.js`)
-- IPFS certificate upload and verification (`scripts/ipfs.js`, `frontend/lib/ipfs.js`)
-- Cold-chain alert reader for the frontend (`frontend/lib/coldchain.js`)
-
-Not done yet:
-- Frontend pages
+Public repository: <https://github.com/Mitul9703/CSE540-Fall26-Team-26>
