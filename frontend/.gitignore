@@ -1,0 +1,10 @@
+node_modules
+dist
+dist-ssr
+*.local
+.vite
+
+# Local env files may hold private RPC keys; keep the example only.
+.env
+.env.*
+!.env.example
