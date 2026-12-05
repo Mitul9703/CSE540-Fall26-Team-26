@@ -13,11 +13,21 @@ export default function ColdChainCard({ contract, batchId, breached }) {
     const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), 20000));
     (async () => {
       try {
-        const a = await Promise.race([getColdChainAlerts(contract, batchId), timeout]);
+        // Only scan a recent, bounded window instead of from a hardcoded deploy
+        // block. This contract is days old, so ~200k blocks (about a month) more
+        // than covers it, and it keeps the query small for any RPC.
+        const provider = contract.runner?.provider ?? contract.runner;
+        const latest = await provider.getBlockNumber();
+        const fromBlock = Math.max(0, latest - 200000);
+        const a = await Promise.race([
+          getColdChainAlerts(contract, batchId, { fromBlock }),
+          timeout,
+        ]);
         if (active) setAlerts(a);
-      } catch {
+      } catch (err) {
+        console.error("Cold-chain history failed:", err);
         if (active) {
-          setError("Could not load the breach history from this RPC endpoint. Set a Sepolia RPC that supports event logs (such as Alchemy) in frontend/.env, then restart the dev server.");
+          setError("Could not load the breach history from this RPC endpoint. Open the browser console for the exact error, or set a Sepolia RPC that supports event logs (such as Alchemy) in frontend/.env and restart the dev server.");
         }
       }
     })();

@@ -79,7 +79,10 @@ async function queryRange(contract, filter, from, to) {
   try {
     return await contract.queryFilter(filter, from, to);
   } catch (err) {
-    if (from >= to) throw err;
+    // Stop splitting once the range is already small: if a ~500-block query
+    // still fails, the problem is not the range, so surface it instead of
+    // fanning out into thousands of failing calls.
+    if (to - from <= 500) throw err;
     const mid = Math.floor((from + to) / 2);
     const left = await queryRange(contract, filter, from, mid);
     const right = await queryRange(contract, filter, mid + 1, to);
