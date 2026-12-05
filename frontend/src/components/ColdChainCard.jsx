@@ -9,12 +9,16 @@ export default function ColdChainCard({ contract, batchId, breached }) {
 
   useEffect(() => {
     let active = true;
+    // Guard against an RPC that never answers: fail after 20s instead of hanging.
+    const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), 20000));
     (async () => {
       try {
-        const a = await getColdChainAlerts(contract, batchId);
+        const a = await Promise.race([getColdChainAlerts(contract, batchId), timeout]);
         if (active) setAlerts(a);
       } catch {
-        if (active) setError("Could not load the breach history from this RPC endpoint.");
+        if (active) {
+          setError("Could not load the breach history from this RPC endpoint. Set a Sepolia RPC that supports event logs (such as Alchemy) in frontend/.env, then restart the dev server.");
+        }
       }
     })();
     return () => { active = false; };

@@ -25,8 +25,8 @@ export default function CertificateCard({ batchId, cid }) {
       setVerifiedUrl(blobUrl);
       setResult({
         ok: true,
-        text: "Authentic. The certificate was fetched from IPFS and its content hash matches the fingerprint stored on-chain, so it has not been changed since the manufacturer registered it.",
-        lines: [`On-chain fingerprint (CID): ${cid}`],
+        text: "Authentic. The certificate was fetched from IPFS and its content hash was recomputed. Because the two values below are identical, the file is exactly what the manufacturer registered and has not been changed.",
+        lines: [`Fetched content hash: ${r.computedCid}`, `On-chain fingerprint: ${r.onChainCid}`],
       });
     } catch {
       setResult({
