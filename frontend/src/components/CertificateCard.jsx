@@ -10,7 +10,7 @@ import { verifyCertificate, verifyCertificateFile, certificateUrl } from "../../
 const GATEWAY = import.meta.env.VITE_PINATA_GATEWAY || undefined;
 
 export default function CertificateCard({ batchId, cid }) {
-  const [result, setResult] = useState(null); // {ok, text}
+  const [result, setResult] = useState(null); // {ok, text, lines?}
   const [verifiedUrl, setVerifiedUrl] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -23,7 +23,11 @@ export default function CertificateCard({ batchId, cid }) {
       const r = await verifyCertificate(cid);
       const blobUrl = URL.createObjectURL(new Blob([r.bytes], { type: "application/pdf" }));
       setVerifiedUrl(blobUrl);
-      setResult({ ok: true, text: "Authentic. The file fetched from IPFS matches the fingerprint stored on-chain." });
+      setResult({
+        ok: true,
+        text: "Authentic. The certificate was fetched from IPFS and its content hash matches the fingerprint stored on-chain, so it has not been changed since the manufacturer registered it.",
+        lines: [`On-chain fingerprint (CID): ${cid}`],
+      });
     } catch {
       setResult({
         ok: false,
@@ -43,8 +47,16 @@ export default function CertificateCard({ batchId, cid }) {
       const r = await verifyCertificateFile(file, cid);
       setResult(
         r.valid
-          ? { ok: true, text: "This file matches the on-chain fingerprint. It has not been altered." }
-          : { ok: false, text: "This file does NOT match the on-chain fingerprint. It may have been changed." }
+          ? {
+              ok: true,
+              text: "Match. The file you picked is the exact certified document. Its content hash equals the fingerprint stored on-chain, so it has not been altered.",
+              lines: [`Your file's hash: ${r.computedCid}`, `On-chain hash:   ${r.onChainCid}`],
+            }
+          : {
+              ok: false,
+              text: "Mismatch. This file does NOT match the on-chain fingerprint, so it is not the certified document, or it has been changed.",
+              lines: [`Your file's hash: ${r.computedCid}`, `On-chain hash:   ${r.onChainCid}`],
+            }
       );
     } catch {
       setResult({ ok: false, text: "Could not read that file." });
@@ -88,9 +100,11 @@ export default function CertificateCard({ batchId, cid }) {
       )}
 
       {result && (
-        <div className={result.ok ? "verify-ok" : "verify-bad"}>
-          <span>{result.ok ? "✓" : "!"}</span>
-          <span>{result.text}</span>
+        <div className={result.ok ? "verify-ok" : "verify-bad"} style={{ flexDirection: "column", alignItems: "flex-start", gap: 6 }}>
+          <div><strong>{result.ok ? "✓ " : "! "}</strong>{result.text}</div>
+          {result.lines && result.lines.map((l, i) => (
+            <div key={i} className="mono" style={{ fontSize: 11, wordBreak: "break-all", opacity: 0.85 }}>{l}</div>
+          ))}
         </div>
       )}
     </div>
