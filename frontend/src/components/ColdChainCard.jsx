@@ -19,7 +19,7 @@ export default function ColdChainCard({ contract, batchId, breached }) {
     try {
       const provider = contract.runner?.provider ?? contract.runner;
       const latest = await provider.getBlockNumber();
-      const fromBlock = Math.max(0, latest - 100000); // bounded window, covers this contract's life
+      const fromBlock = Math.max(0, latest - 50000); // bounded window, covers this contract's life
       const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), 20000));
       const a = await Promise.race([
         getColdChainAlerts(contract, batchId, { fromBlock }),
