@@ -22,7 +22,10 @@ export const STATUS = ["Created", "Shipped", "Received", "Dispensed"];
 
 // A read-only contract backed by the public RPC. Good for all view calls.
 export function getReadContract() {
-  const provider = new ethers.JsonRpcProvider(READ_RPC);
+  // batchMaxCount: 1 turns off JSON-RPC request batching. Batching trips some
+  // free RPC tiers (the whole batch gets rate-limited at once and ethers reports
+  // it as BAD_DATA), so we send one request at a time.
+  const provider = new ethers.JsonRpcProvider(READ_RPC, undefined, { batchMaxCount: 1 });
   return new ethers.Contract(CONTRACT_ADDRESS, ABI, provider);
 }
 
